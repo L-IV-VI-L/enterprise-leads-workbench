@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1280">
+  <title>企业检索 · 获客中台</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar__brand" href="#search"><span class="topbar__logo" aria-hidden="true"></span><span class="topbar__product">获客中台</span></a>
+  <span class="topbar__avatar" aria-hidden="true">陈</span>
+</header>
+<aside class="sider">
+  <nav class="menu" aria-label="工作台导航">
+    <div class="menu__group">获客</div>
+    <a class="menu__item" href="#search" data-page="search">企业检索</a>
+    <a class="menu__item" href="#leads" data-page="leads">线索库</a>
+    <a class="menu__item" href="#records" data-page="records">触达记录</a>
+    <div class="menu__group">配置</div>
+    <a class="menu__item" href="#sources" data-page="sources">数据源管理</a>
+    <a class="menu__item" href="#send-settings" data-page="send-settings">发送设置</a>
+  </nav>
+</aside>
+
+<main class="content">
+  <section id="page-search" class="workspace-page" aria-labelledby="searchTitle">
+    <header class="page-head">
+      <div class="page-head__row"><h1 class="page-title" id="searchTitle">企业检索</h1></div>
+      <p class="page-desc">用企业关键词或国标行业查找企业，可叠加地区及联系方式条件。</p>
+    </header>
+    <section class="kpi-grid" aria-label="本轮检索指标">
+      <div class="kpi"><p class="kpi__label">检索结果</p><p class="kpi__value" id="kpiTotal">0</p><p class="kpi__sub" id="kpiScope">本轮企业数</p></div>
+      <div class="kpi"><p class="kpi__label">邮箱可用</p><p class="kpi__value" id="kpiEmail">0</p><p class="kpi__sub" id="kpiEmailRate">邮箱可用率 -</p></div>
+      <div class="kpi"><p class="kpi__label">已加入线索库</p><p class="kpi__value" id="kpiSaved">0</p><p class="kpi__sub">本轮结果中已收藏的企业</p></div>
+      <div class="kpi"><p class="kpi__label">已送达</p><p class="kpi__value" id="kpiSent">0</p><p class="kpi__sub">本轮结果中已送达的企业</p></div>
+    </section>
+    <form class="card filter" id="searchForm" novalidate aria-label="企业检索条件">
+      <div class="filter__row">
+        <div class="field">
+          <label class="field__label" for="companyKeyword">企业关键词</label>
+          <input class="input" type="search" id="companyKeyword" placeholder="企业名、信用代码、经营范围等" maxlength="100" aria-describedby="errCriteria">
+          <p class="field__err" id="errCriteria" hidden>请输入企业关键词，或选择目标行业。</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="fCat">目标行业</label>
+          <button class="input industry-trigger" type="button" id="fCat" value="" aria-haspopup="dialog" aria-controls="industryDialog"><span>选择国标行业</span></button>
+        </div>
+        <div class="field"><label class="field__label" for="fRegion">注册城市</label><select class="select" id="fRegion"></select></div>
+        <div class="field"><label class="field__label" for="fSource">查询系统</label><select class="select" id="fSource"></select></div>
+      </div>
+      <div class="filter__row filter__row--options">
+        <div class="field">
+          <label class="field__label" for="fInd">我方行业</label>
+          <button class="input industry-trigger" type="button" id="fInd" value="" aria-haspopup="dialog" aria-controls="industryDialog"><span>选择国标行业（选填）</span></button>
+        </div>
+        <div class="field">
+          <label class="field__label" for="contactFilter">联系方式</label>
+          <select class="select" id="contactFilter"><option value="">不限</option><option value="mobile">有手机号</option><option value="email">有邮箱</option><option value="both">有手机号和邮箱</option></select>
+        </div>
+        <div class="filter__actions">
+          <button class="btn btn--text" type="button" id="btnSearchRequest" aria-haspopup="dialog" aria-controls="searchRequestDialog" hidden>查看查询参数</button>
+          <button class="btn btn--text" type="button" id="btnReset">重置</button>
+          <button class="btn btn--default" type="submit" id="btnFetch">检索企业</button>
+        </div>
+      </div>
+    </form>
+    <div class="applied-filters" id="activeChips" aria-label="当前检索条件" hidden></div>
+    <section class="card" id="resultCard" aria-labelledby="resultTitle" aria-busy="false">
+      <div class="toolbar results-toolbar">
+        <div class="toolbar__left">
+          <h2 class="section__title toolbar-title" id="resultTitle">检索结果</h2>
+          <span class="toolbar__count">共 <b id="totalCount">0</b> 条</span>
+          <span class="toolbar__selected" id="selectedTip" data-selection-summary role="status" hidden></span>
+          <button class="btn btn--text" type="button" id="btnClearSelection" data-clear-selection hidden>清空选择</button>
+        </div>
+        <div class="toolbar__right">
+          <input class="input input--result" type="search" id="resultKeyword" aria-label="在本轮结果中查找" placeholder="在本轮结果中查找" disabled>
+          <details class="export-menu" id="resultExport" hidden>
+            <summary class="btn btn--default">导出</summary>
+            <div class="export-menu__choices">
+              <button class="btn btn--text" type="button" id="btnExport">导出本轮结果</button>
+              <button class="btn btn--text" type="button" id="btnExport2" hidden>导出已选企业</button>
+            </div>
+          </details>
+          <div class="toolbar__batch" data-batch-actions hidden>
+            <button class="btn btn--default" type="button" id="btnSaveSelected">加入线索库</button>
+            <button class="btn btn--primary" type="button" id="btnSend">发送企业介绍</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap" id="tableWrap" hidden>
+        <table class="table result-table" id="table">
+          <thead><tr>
+            <th class="col-check" scope="col"><input type="checkbox" id="checkAll" data-select-page aria-label="全选本页企业"></th>
+            <th scope="col">企业名称</th><th class="col-contact" scope="col">联系人</th><th class="col-tel num" scope="col">手机号</th>
+            <th class="col-email" scope="col">邮箱</th><th class="col-match num" scope="col">匹配度</th><th class="col-status center" scope="col">邮箱状态</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="search-loading" id="stateLoading" hidden>
+        <div class="search-progress">
+          <div class="search-progress__head"><span id="searchStage" role="status">正在检索企业</span><span class="muted" id="searchSource"></span></div>
+          <progress id="searchProgress" max="100" value="0" aria-label="企业检索进度"></progress>
+        </div>
+        <div class="skeleton-list" aria-hidden="true">
+          <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+          <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        </div>
+      </div>
+      <div class="state" id="stateEmpty">
+        <div class="state__icon" id="emptyIcon" aria-hidden="true"></div>
+        <p class="state__title" id="emptyTitle">还没有开始检索</p>
+        <p class="state__desc" id="emptyDesc">输入企业关键词，或选择目标行业开始查询。</p>
+        <button class="btn btn--default" id="emptyAction" data-action="focus">设置检索条件</button>
+      </div>
+      <nav class="pager" id="pager" aria-label="检索结果分页" hidden>
+        <span class="pager__total">共 <b id="pagerTotal">0</b> 条</span>
+        <select class="select select--sm" id="pageSize" aria-label="每页条数">
+          <option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option>
+        </select>
+        <button class="pager__btn" id="prevPage" aria-label="上一页">‹</button>
+        <div class="pager__pages" id="pages"></div>
+        <button class="pager__btn" id="nextPage" aria-label="下一页">›</button>
+        <label class="pager__total" for="jumpPage">跳至</label>
+        <input class="input input--pager" id="jumpPage" inputmode="numeric" value="1"><span class="pager__total">页</span>
+      </nav>
+    </section>
+  </section>
+<section id="page-leads" class="workspace-page" hidden aria-labelledby="leadsHeading">
+  <header class="page-head">
+    <div class="page-head__row">
+      <h1 class="page-title" id="leadsHeading">线索库</h1>
+      <div class="page-head__actions">
+        <a class="btn btn--default workflow-link" id="findMoreLeads" href="#search" hidden>查找企业</a>
+      </div>
+    </div>
+    <p class="page-desc">管理已收藏的企业，回看工商信息和联系方式。</p>
+  </header>
+  <form class="card filter" id="leadsFilters" aria-label="线索筛选">
+    <div class="filter__row workflow-filter">
+      <div class="field">
+        <label class="field__label" for="leadsKeyword">企业关键词</label>
+        <input class="input" id="leadsKeyword" name="keyword" type="search" placeholder="企业名称或统一社会信用代码">
+      </div>
+      <div class="field">
+        <label class="field__label" for="leadsSource">数据来源</label>
+        <select class="select" id="leadsSource" name="facet"><option value="">全部来源</option></select>
+      </div>
+      <div class="filter__actions">
+        <button class="btn btn--text" type="reset">重置</button>
+        <button class="btn btn--default" type="submit">查询</button>
+      </div>
+    </div>
+  </form>
+  <section class="card" id="leadsCard" aria-label="收藏的企业">
+    <div class="toolbar">
+      <div class="toolbar__left workflow-toolbar">
+        <span class="toolbar__count" aria-live="polite">共 <b id="leadsTotal">0</b> 条</span>
+        <span class="toolbar__selected" id="selectedLeadsTip" data-selection-summary role="status" hidden></span>
+        <button class="btn btn--text" type="button" id="btnClearLeadsSelection" data-clear-selection hidden>清空选择</button>
+        <div class="workflow-chips" id="leadsChips" aria-label="已生效筛选"></div>
+      </div>
+      <div class="toolbar__right" data-batch-actions hidden>
+        <button class="btn btn--primary" type="button" id="btnSendLeads">发送企业介绍</button>
+      </div>
+    </div>
+    <div class="table-wrap" id="leadsTableWrap" hidden>
+      <table class="table workflow-table workflow-table--leads" aria-label="线索库列表">
+        <thead>
+          <tr><th scope="col" class="col-check"><input type="checkbox" id="checkAllLeads" data-select-page aria-label="全选本页线索"></th><th scope="col">企业名称</th><th scope="col">地区 / 行业</th><th scope="col">联系方式</th><th scope="col">数据来源</th><th scope="col" class="center">邮箱状态</th><th scope="col">操作</th></tr>
+        </thead>
+        <tbody id="leadsRows"></tbody>
+      </table>
+    </div>
+    <div class="state" id="leadsEmpty" hidden>
+      <div class="state__icon" aria-hidden="true"></div>
+      <p class="state__title"></p>
+      <p class="state__desc"></p>
+      <a class="btn btn--primary workflow-link" href="#search" data-empty-start>查找企业</a>
+      <button class="btn btn--default" type="button" data-workflow-reset="leads" hidden>清空筛选</button>
+    </div>
+    <div class="pager" id="leadsPager" aria-label="线索列表分页" hidden></div>
+  </section>
+</section>
+
+<section id="page-records" class="workspace-page" hidden aria-labelledby="recordsHeading">
+  <header class="page-head">
+    <div class="page-head__row"><h1 class="page-title" id="recordsHeading">触达记录</h1></div>
+    <p class="page-desc">按企业或投递状态查看邮件记录，核对每封邮件的发送结果。</p>
+  </header>
+  <form class="card filter" id="recordsFilters" aria-label="触达记录筛选">
+    <div class="filter__row workflow-filter">
+      <div class="field">
+        <label class="field__label" for="recordsKeyword">邮件关键词</label>
+        <input class="input" id="recordsKeyword" name="keyword" type="search" placeholder="企业名称、收件邮箱或主题">
+      </div>
+      <div class="field">
+        <label class="field__label" for="recordsStatus">投递状态</label>
+        <select class="select" id="recordsStatus" name="facet">
+          <option value="">全部状态</option>
+          <option>发送中</option><option>已送达</option><option>发送失败</option><option>已跳过</option>
+        </select>
+      </div>
+      <div class="filter__actions">
+        <button class="btn btn--text" type="reset">重置</button>
+        <button class="btn btn--default" type="submit">查询</button>
+      </div>
+    </div>
+  </form>
+  <section class="card" aria-label="邮件投递记录">
+    <div class="toolbar">
+      <div class="toolbar__left workflow-toolbar">
+        <span class="toolbar__count" aria-live="polite">共 <b id="recordsTotal">0</b> 条</span>
+        <div class="workflow-chips" id="recordsChips" aria-label="已生效筛选"></div>
+      </div>
+    </div>
+    <div class="table-wrap" id="recordsTableWrap" hidden>
+      <table class="table workflow-table workflow-table--records" aria-label="触达记录列表">
+        <thead>
+          <tr><th scope="col">收件企业 / 邮箱</th><th scope="col">邮件主题</th><th scope="col" class="num">投递时间</th><th scope="col" class="center">投递状态</th><th scope="col">操作</th></tr>
+        </thead>
+        <tbody id="recordsRows"></tbody>
+      </table>
+    </div>
+    <div class="state" id="recordsEmpty" hidden>
+      <div class="state__icon" aria-hidden="true"></div>
+      <p class="state__title"></p>
+      <p class="state__desc"></p>
+      <a class="btn btn--default workflow-link" href="#search" data-empty-start>前往企业检索</a>
+      <button class="btn btn--default" type="button" data-workflow-reset="records" hidden>清空筛选</button>
+    </div>
+    <div class="pager" id="recordsPager" aria-label="触达记录分页" hidden></div>
+  </section>
+</section>
+
+<section id="page-sources" class="workspace-page" hidden aria-labelledby="sourcesHeading">
+  <header class="page-head">
+    <div class="page-head__row"><h1 class="page-title" id="sourcesHeading">数据源管理</h1></div>
+    <p class="page-desc">配置支持 API 的查询系统，或从列表进入企业检索。</p>
+  </header>
+  <section class="card" aria-label="查询系统">
+    <div class="toolbar">
+      <div class="toolbar__left">
+        <span class="toolbar__count">共 <b id="sourcesTotal">0</b> 个查询系统</span>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table workflow-table workflow-table--sources" aria-label="数据源列表">
+        <thead>
+          <tr><th scope="col">查询系统 / 类型</th><th scope="col">主要字段</th><th scope="col">查询范围</th><th scope="col" class="center">配置状态</th><th scope="col">操作</th></tr>
+        </thead>
+        <tbody id="sourcesRows"></tbody>
+      </table>
+    </div>
+  </section>
+</section>
+<section id="page-send-settings" class="workspace-page" hidden aria-labelledby="sendSettingsTitle">
+  <header class="page-head">
+    <h1 class="page-title" id="sendSettingsTitle">发送设置</h1>
+    <p class="page-desc">设置新邮件的默认内容和发送节奏。</p>
+  </header>
+  <form class="card settings-form" id="sendContentForm" aria-labelledby="sendContentTitle" novalidate>
+    <h2 class="section__title" id="sendContentTitle">默认发送内容</h2>
+    <div class="field field--block">
+      <label class="field__label" for="sendContentSubject"><span class="req" aria-hidden="true">*</span> 邮件主题</label>
+      <input class="input" id="sendContentSubject" maxlength="160" required aria-describedby="sendContentSubjectError">
+      <p class="field__err" id="sendContentSubjectError" hidden></p>
+    </div>
+    <div class="field field--block">
+      <div class="field__head">
+        <label class="field__label" for="sendContentBody"><span class="req" aria-hidden="true">*</span> 邮件正文</label>
+        <div class="var-chips" id="sendContentVars" role="group" aria-label="插入正文变量">
+          <button type="button" class="chip chip--btn" data-var="{{企业名称}}">企业名称</button>
+          <button type="button" class="chip chip--btn" data-var="{{联系人}}">联系人</button>
+          <button type="button" class="chip chip--btn" data-var="{{我方业务}}">我方业务</button>
+          <button type="button" class="chip chip--btn" data-var="{{目标行业}}">目标行业</button>
+          <button type="button" class="chip chip--btn" data-var="{{发件人}}">发件人</button>
+        </div>
+      </div>
+      <textarea class="textarea" id="sendContentBody" rows="7" maxlength="5000" required aria-describedby="sendContentBodyError"></textarea>
+      <p class="field__err" id="sendContentBodyError" hidden></p>
+    </div>
+    <div class="settings-form__actions">
+      <button class="btn btn--default" type="button" id="btnPreviewSendContent" aria-haspopup="dialog" aria-controls="dlgSendContentPreview">预览邮件</button>
+      <button class="btn btn--primary" type="submit" id="btnSaveSendContent">保存内容</button>
+    </div>
+  </form>
+  <form class="card settings-form" id="sendSettingsForm" aria-label="发送节奏">
+    <div class="field">
+      <label class="field__label" for="defaultSendRate">默认发送节奏</label>
+      <select class="select" id="defaultSendRate" name="sendRate" aria-describedby="sendRateHelp">
+        <option value="10">每分钟 10 封 · 约隔 6 秒</option>
+        <option value="20">每分钟 20 封 · 约隔 3 秒</option>
+        <option value="30">每分钟 30 封 · 约隔 2 秒</option>
+      </select>
+      <p class="field__help" id="sendRateHelp">保存后用于新提交的邮件。已在队列里的邮件按原计划处理。</p>
+    </div>
+    <div class="settings-form__actions">
+      <button class="btn btn--default" type="submit" id="btnSaveSendSettings">保存节奏</button>
+    </div>
+  </form>
+</section>
+</main>
+
+<dialog class="dialog dialog--lg source-api-dialog" id="sourceApiDialog" aria-labelledby="sourceApiTitle" aria-describedby="sourceApiScope">
+  <form class="dialog__form" id="sourceApiForm" autocomplete="off" novalidate>
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="sourceApiTitle">API 配置</h2>
+      <p class="dialog__sub" id="sourceApiScope">查询参数由企业检索页自动生成。本地演练仅保留配置状态。</p>
+    </div>
+    <div class="dialog__body dialog__body--scroll source-api-dialog__body">
+      <div class="preview source-api-interface">
+        <div class="source-api-interface__head">
+          <h3 class="section__title" id="sourceApiOperation"></h3>
+          <a class="btn btn--text btn--sm workflow-link" id="sourceApiDocs" target="_blank" rel="noopener noreferrer">查看接口文档</a>
+        </div>
+        <div class="source-api-endpoint"><span class="tag tag--info">GET</span><code id="sourceApiEndpoint"></code></div>
+      </div>
+      <section class="source-api-section" aria-labelledby="sourceApiAuthLabel">
+        <h3 class="section__title" id="sourceApiAuthLabel">接口认证</h3>
+        <div class="compose-grid" id="sourceApiAuth"></div>
+      </section>
+    </div>
+    <div class="dialog__foot">
+      <button class="btn btn--text source-api-example" id="sourceApiExample" type="button">填入示例</button>
+      <button class="btn btn--default" id="sourceApiClose" type="button">取消</button>
+      <button class="btn btn--primary" type="submit">保存并进入检索</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog dialog--lg source-api-dialog" id="searchRequestDialog" aria-labelledby="searchRequestTitle" aria-describedby="searchRequestScope">
+  <div class="dialog__head">
+    <h2 class="dialog__title" id="searchRequestTitle">查询参数</h2>
+    <p class="dialog__sub" id="searchRequestScope">根据当前企业检索条件自动生成。</p>
+  </div>
+  <div class="dialog__body dialog__body--scroll">
+    <pre class="preview source-api-request" id="searchRequestPayload"></pre>
+  </div>
+  <form class="dialog__foot" method="dialog">
+    <button class="btn btn--default" type="submit" autofocus>关闭</button>
+  </form>
+</dialog>
+
+<dialog class="dialog dialog--lg" id="industryDialog" aria-labelledby="industryTitle">
+  <div class="dialog__head">
+    <h2 class="dialog__title" id="industryTitle">选择目标行业</h2>
+    <p class="dialog__sub">国民经济行业分类 GB/T 4754—2017（含第 1 号修改单）</p>
+  </div>
+  <div class="dialog__body dialog__body--scroll industry-dialog__body">
+    <div class="field industry-search">
+      <label class="field__label" for="industryKeyword">行业名称或代码</label>
+      <input class="input" type="search" id="industryKeyword" maxlength="64" placeholder="如 建筑工程用机械制造、3514 或 C3514" aria-controls="industryMatches" autofocus>
+    </div>
+    <div id="industryMatches" class="industry-matches" hidden>
+      <p class="field__help industry-matches__count" id="industryMatchCount" role="status"></p>
+      <ul id="industryMatchList" class="industry-matches__list" aria-label="行业查找结果"></ul>
+    </div>
+    <div class="industry-levels" aria-label="按国标层级选择">
+      <div class="field"><label class="field__label" for="industryLevel1">门类</label><select class="select" id="industryLevel1"></select></div>
+      <div class="field"><label class="field__label" for="industryLevel2">大类</label><select class="select" id="industryLevel2"></select></div>
+      <div class="field"><label class="field__label" for="industryLevel3">中类</label><select class="select" id="industryLevel3"></select></div>
+      <div class="field"><label class="field__label" for="industryLevel4">小类</label><select class="select" id="industryLevel4"></select></div>
+    </div>
+    <p class="industry-path" id="industrySelection" aria-live="polite"></p>
+  </div>
+  <div class="dialog__foot">
+    <button class="btn btn--text industry-clear" id="industryClear" type="button">清除选择</button>
+    <button class="btn btn--default" id="industryCancel" type="button">取消</button>
+    <button class="btn btn--primary" id="industryApply" type="button">应用行业</button>
+  </div>
+</dialog>
+
+<dialog class="drawer" id="drawer" aria-labelledby="drawerTitle">
+  <div class="drawer__head"><h2 class="drawer__title" id="drawerTitle">企业详情</h2><button type="button" class="drawer__close" id="btnCloseDrawer" aria-label="关闭详情">×</button></div>
+  <div class="drawer__body" id="drawerBody"></div>
+  <div class="drawer__foot" id="drawerFoot"></div>
+</dialog>
+<dialog class="dialog dialog--lg" id="dlgSendContentPreview" aria-labelledby="sendContentPreviewTitle">
+  <form class="dialog__form" method="dialog">
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="sendContentPreviewTitle">邮件预览</h2>
+    </div>
+    <div class="dialog__body dialog__body--scroll">
+      <section class="preview" aria-label="邮件内容">
+        <p class="preview__label" id="sendContentPreviewRecipient"></p>
+        <p class="preview__subject" id="sendContentPreviewSubject"></p>
+        <div class="preview__body" id="sendContentPreviewBody"></div>
+      </section>
+    </div>
+    <div class="dialog__foot">
+      <button class="btn btn--default" type="submit" id="btnCloseSendContentPreview" autofocus>关闭</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dialog dialog--lg" id="dlgCompose" aria-labelledby="composeTitle">
+  <form class="dialog__form" id="composeForm" novalidate>
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="composeTitle">发送企业介绍</h2>
+      <details class="compose-recipients" id="composeRecipients">
+        <summary id="composeSub"></summary>
+        <ul class="compose-recipients__list" id="composeRecipientList" aria-label="本次选择的企业"></ul>
+      </details>
+      <p class="dialog__sub" id="composeRate" hidden></p>
+      <p class="field__err" id="composeNoRecipients" hidden>所选企业暂无可投递邮箱，请关闭弹窗后调整选择。</p>
+    </div>
+    <div class="dialog__body dialog__body--scroll">
+      <div class="compose-grid">
+        <div class="field field--block">
+          <label class="field__label" for="cFrom"><span class="req" aria-hidden="true">*</span> 发件人</label>
+          <input class="input" id="cFrom" value="企业商务拓展部" maxlength="80" required aria-describedby="errFrom">
+          <p class="field__err" id="errFrom" hidden>请填写发件人姓名或部门</p>
+        </div>
+        <div class="field field--block">
+          <label class="field__label" for="cReply"><span class="req" aria-hidden="true">*</span> 回复邮箱</label>
+          <input class="input" id="cReply" type="email" value="bd@hengyue-industry.cn" maxlength="254" required aria-describedby="errReply">
+          <p class="field__err" id="errReply" hidden>请输入完整的回复邮箱地址</p>
+        </div>
+      </div>
+      <div class="field field--block">
+        <label class="field__label" for="cSubject"><span class="req" aria-hidden="true">*</span> 邮件主题</label>
+        <input class="input" id="cSubject" maxlength="160" required aria-describedby="errSubject">
+        <p class="field__err" id="errSubject" hidden>请填写邮件主题</p>
+      </div>
+      <div class="field field--block">
+        <div class="field__head">
+          <label class="field__label" for="cBody"><span class="req" aria-hidden="true">*</span> 正文</label>
+          <div class="var-chips" aria-label="插入邮件变量">
+            <button type="button" class="chip chip--btn" data-var="{{企业名称}}">企业名称</button><button type="button" class="chip chip--btn" data-var="{{联系人}}">联系人</button>
+            <button type="button" class="chip chip--btn" data-var="{{我方业务}}">我方业务</button><button type="button" class="chip chip--btn" data-var="{{目标行业}}">目标行业</button>
+          </div>
+        </div>
+        <textarea class="textarea" id="cBody" rows="6" maxlength="5000" required aria-describedby="errBody"></textarea>
+        <p class="field__err" id="errBody" hidden>请填写邮件正文</p>
+      </div>
+      <div class="compose-grid">
+        <div class="field field--block">
+          <label class="field__label" for="cAttachment">附件</label>
+          <input class="input input--file" type="file" id="cAttachment" accept=".pdf,.docx,.pptx" aria-describedby="attachmentHelp errAttachment">
+          <p class="field__help" id="attachmentHelp">支持 PDF、DOCX、PPTX，单个文件不超过 10 MB。</p>
+          <p class="field__err" id="errAttachment" hidden>请选择 10 MB 以内的 PDF、DOCX 或 PPTX 文件</p>
+        </div>
+      </div>
+      <section class="preview" id="composePreview" aria-label="邮件预览">
+        <p class="preview__label" id="previewRecipient"></p><p class="preview__subject" id="previewSubject"></p><div class="preview__body" id="previewBody"></div>
+      </section>
+    </div>
+    <div class="dialog__foot"><button class="btn btn--default" id="btnCancelCompose" type="button">取消</button><button class="btn btn--primary" id="btnConfirmSend" type="submit">确认发送</button></div>
+  </form>
+</dialog>
+<dialog class="dialog" id="dlgConfirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <form method="dialog">
+    <div class="dialog__head"><h2 class="dialog__title" id="confirmTitle"></h2></div>
+    <div class="dialog__body"><p id="confirmText"></p></div>
+    <div class="dialog__foot"><button class="btn btn--default" value="cancel" autofocus>取消</button><button class="btn btn--danger-solid" id="confirmAction" value="accept"></button></div>
+  </form>
+</dialog>
+<div class="toast-wrap" id="toastWrap" role="status" aria-live="polite"></div>
+<script src="company-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+
