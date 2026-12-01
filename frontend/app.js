@@ -3015,6 +3015,7 @@ const PAGE_TITLES = {
   leads: '线索库',
   records: '触达记录',
   sources: '数据源管理',
+  'ai-writing': 'AI 写作',
   'send-settings': '发送设置',
 };
 
@@ -3490,9 +3491,63 @@ function currentPage() {
   return Object.hasOwn(PAGE_TITLES, page) ? page : 'search';
 }
 
+function hideWorkbench() {
+  $('#workbenchBar').hidden = true;
+  $('#workbenchContent').hidden = true;
+  document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+}
+
+function goToWorkbenchLogin(keepPage = true) {
+  hideWorkbench();
+  location.replace('/login' + (keepPage ? '#' + currentPage() : ''));
+}
+
+async function checkWorkbenchSession() {
+  try {
+    const response = await fetch('/api/auth/session', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if (response.status === 204) return true;
+    if (response.status === 401) {
+      goToWorkbenchLogin();
+      return false;
+    }
+  } catch {}
+  toast('暂时无法确认登录状态，请刷新页面后重试。', 'error');
+  return false;
+}
+
+function initWorkbenchNavigation() {
+  const menu = $('#workbenchConfig');
+  menu.addEventListener('click', ({ target }) => {
+    if (target.closest('[data-page]')) menu.open = false;
+  });
+  document.addEventListener('click', ({ target }) => {
+    if (menu.open && !menu.contains(target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+  $('#workbenchSignOut').addEventListener('click', async ({ currentTarget: button }) => {
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST', signal: AbortSignal.timeout(10000) });
+      if (response.status === 204 || response.status === 401) {
+        goToWorkbenchLogin(false);
+        return;
+      }
+    } catch {}
+    button.disabled = false;
+    toast('退出登录失败，请重试。', 'error');
+  });
+}
+
 function renderRoute() {
   const page = currentPage();
   const pageChanged = $('#page-' + page).hidden;
+  const menu = $('#workbenchConfig');
+  menu.classList.toggle('is-active', Boolean(menu.querySelector(`[data-page="${page}"]`)));
+  if (pageChanged) menu.open = false;
   for (const name of Object.keys(PAGE_TITLES)) $('#page-' + name).hidden = name !== page;
   for (const entry of document.querySelectorAll('.menu__item[data-page]')) {
     const active = entry.dataset.page === page;
@@ -3509,8 +3564,9 @@ function renderRoute() {
   if (pageChanged) window.scrollTo(0, 0);
 }
 
-function chooseSource(key) {
+async function chooseSource(key) {
   if (!SOURCES.some(({ k }) => k === key)) return;
+  if (!await checkWorkbenchSession()) return;
   location.hash = 'search';
   renderRoute();
   if (state.view === 'loading') {
@@ -3542,18 +3598,31 @@ function saveLeads(rows) {
   activeDrawerRefresh?.();
 }
 
+function confirmWorkspaceAction(title, message, label, danger = false) {
+  const dialog = $('#dlgConfirm');
+  if (dialog.open || dialog.dataset.pending) return Promise.resolve(false);
+  $('#confirmTitle').textContent = title;
+  $('#confirmText').textContent = message;
+  const action = $('#confirmAction');
+  action.textContent = label;
+  action.classList.toggle('btn--danger-solid', danger);
+  action.classList.toggle('btn--primary', !danger);
+  dialog.returnValue = '';
+  dialog.dataset.pending = '1';
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      delete dialog.dataset.pending;
+      resolve(dialog.returnValue === 'accept');
+    }, { once: true });
+    dialog.showModal();
+  });
+}
+
 async function removeLead(id) {
   const lead = state.saved.find((row) => row.id === id);
   if (!lead) return;
-  const dialog = $('#dlgConfirm');
-  $('#confirmTitle').textContent = '从线索库移除企业';
-  $('#confirmText').textContent = '移除「' + lead.name + '」后，将在检索结果中重新加入后才能在线索库查看。';
-  $('#confirmAction').textContent = '移除企业';
-  dialog.returnValue = '';
-  const accepted = await new Promise((resolve) => {
-    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept'), { once: true });
-    dialog.showModal();
-  });
+  const accepted = await confirmWorkspaceAction('从线索库移除企业',
+    '移除「' + lead.name + '」后，将在检索结果中重新加入后才能在线索库查看。', '移除企业', true);
   if (!accepted) return;
   state.saved = state.saved.filter((row) => row.id !== id);
   state.selectedLeads.delete(id);
@@ -3699,10 +3768,10 @@ function sendContentError(control, label, value) {
   return value.length > limit ? label + '请控制在 ' + limit + ' 字以内' : '';
 }
 
-function editedSendContent() {
+function editedSendContent(fields = SEND_CONTENT_FIELDS) {
   const draft = {};
   let firstInvalid;
-  for (const [key, control, error, label] of SEND_CONTENT_FIELDS) {
+  for (const [key, control, error, label] of fields) {
     draft[key] = fieldValue(control);
     const message = sendContentError(control, label, draft[key]);
     $(error).textContent = message;
@@ -3716,16 +3785,20 @@ function editedSendContent() {
   return draft;
 }
 
+function persistSendContent(draft) {
+  try {
+    localStorage.setItem(SEND_CONTENT_KEY, JSON.stringify(draft));
+    return true;
+  } catch {
+    toast('当前浏览器无法保存发送内容，请检查站点存储权限。', 'error');
+    return false;
+  }
+}
+
 function saveSendContent(event) {
   event.preventDefault();
   const draft = editedSendContent();
-  if (!draft) return;
-  try {
-    localStorage.setItem(SEND_CONTENT_KEY, JSON.stringify(draft));
-    toast('已保存发送内容。');
-  } catch {
-    toast('当前浏览器无法保存发送内容，请检查站点存储权限。', 'error');
-  }
+  if (draft && persistSendContent(draft)) toast('已保存发送内容。');
 }
 
 function fillMailVariables(text, row, sender = fieldValue('#cFrom')) {
@@ -3741,17 +3814,20 @@ function fillMailVariables(text, row, sender = fieldValue('#cFrom')) {
   ));
 }
 
-function previewSendContent() {
-  const draft = editedSendContent();
-  if (!draft) return;
+function showMailPreview(draft, signature = '') {
   const row = state.saved.find(({ name }) => name) || state.list[0] || SEND_CONTENT_PREVIEW_COMPANY;
-  const sender = fieldValue('#cFrom') || $('#cFrom').defaultValue;
+  const sender = signature || fieldValue('#cFrom') || $('#cFrom').defaultValue;
   $('#sendContentPreviewRecipient').textContent = '预览企业 · ' + row.name;
   $('#sendContentPreviewSubject').textContent = fillMailVariables(draft.subject, row, sender);
   $('#sendContentPreviewBody').textContent = fillMailVariables(draft.body, row, sender);
   const dialog = $('#dlgSendContentPreview');
   dialog.showModal();
   dialog.querySelector('.dialog__body--scroll').scrollTop = 0;
+}
+
+function previewSendContent() {
+  const draft = editedSendContent();
+  if (draft) showMailPreview(draft);
 }
 
 function bindMailVariables(container, control, error, afterInsert) {
@@ -4060,10 +4136,12 @@ function renderWorkflowPage(key, rows, rowHtml, facetLabel) {
     <select class="select select--sm" aria-label="每页条数" data-workflow-size>
       ${[10, 20, 50, 100].map((size) => `<option value="${size}"${size === view.pageSize ? ' selected' : ''}>${size} 条/页</option>`).join('')}
     </select>
-    <button type="button" class="pager__btn" data-workflow-page="${view.page - 1}" aria-label="上一页"${view.page === 1 ? ' disabled' : ''}>‹</button>
-    <div class="pager__pages">${buttons}</div>
-    <button type="button" class="pager__btn" data-workflow-page="${view.page + 1}" aria-label="下一页"${view.page === view.pages ? ' disabled' : ''}>›</button>
-    <form class="workflow-pager__jump" data-workflow-jump>
+    <div class="pager__navigation">
+      <button type="button" class="pager__btn" data-workflow-page="${view.page - 1}" aria-label="上一页"${view.page === 1 ? ' disabled' : ''}>‹</button>
+      <div class="pager__pages">${buttons}</div>
+      <button type="button" class="pager__btn" data-workflow-page="${view.page + 1}" aria-label="下一页"${view.page === view.pages ? ' disabled' : ''}>›</button>
+    </div>
+    <form class="pager__jump" data-workflow-jump>
       <label class="pager__total" for="${key}Jump">跳至</label>
       <input class="input input--pager" id="${key}Jump" name="page" aria-label="跳至页码" inputmode="numeric" value="${view.page}" required>
       <button class="btn btn--default btn--sm" type="submit">跳转</button>
@@ -4524,14 +4602,34 @@ function initEvents() {
   });
   bindMailVariables('#composeForm .var-chips', '#cBody', '#errBody', updateMailPreview);
 
-  addEventListener('hashchange', renderRoute);
-  document.addEventListener('visibilitychange', processDeliveryQueue);
+  addEventListener('hashchange', async () => {
+    if (await checkWorkbenchSession()) renderRoute();
+  });
+  addEventListener('pagehide', hideWorkbench);
+  addEventListener('pageshow', (event) => {
+    if (event.persisted) location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    processDeliveryQueue();
+    if (!document.hidden) checkWorkbenchSession();
+  });
 }
 
-initSearchFilters();
-initEvents();
-initWorkflowPages();
-renderSearch();
-renderRoute();
-processDeliveryQueue();
+if (location.protocol === 'file:') {
+  document.body.classList.add('login-view');
+  $('#workbenchHome').href = 'http://127.0.0.1:8765/login';
+  $('#workbenchBar').hidden = false;
+} else {
+  initSearchFilters();
+  initWorkbenchNavigation();
+  initEvents();
+  initWorkflowPages();
+  renderSearch();
+  renderRoute();
+  $('#workbenchBar').hidden = false;
+  $('#workbenchNav').hidden = false;
+  $('#workbenchAccount').hidden = false;
+  $('#workbenchContent').hidden = false;
+  processDeliveryQueue();
+}
 

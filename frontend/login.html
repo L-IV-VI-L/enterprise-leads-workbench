@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自动获客 · 登录工作台</title>
+  <link rel="stylesheet" href="login.css">
+  <script src="login.js" defer></script>
+</head>
+<body>
+  <main class="login-layout">
+    <header class="company-brand">
+      <a href="/login" aria-label="聚光科技，工作台登录">
+        <img src="juguang-logo.png" alt="聚光科技 Concentrate Ai" width="480" height="163">
+      </a>
+    </header>
+
+    <section class="login-content" aria-labelledby="loginTitle">
+      <header class="login-heading">
+        <h1 id="loginTitle">登录工作台</h1>
+        <p>使用你的工作台账号继续。</p>
+      </header>
+
+      <form id="workbenchLoginForm" method="post" action="/api/auth/login" aria-labelledby="loginTitle" novalidate>
+        <div class="field">
+          <label for="loginAccount">账号</label>
+          <div class="field-control">
+            <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="8" r="3.25"/>
+              <path d="M5.5 19v-1a3.75 3.75 0 0 1 3.75-3.75h5.5A3.75 3.75 0 0 1 18.5 18v1"/>
+            </svg>
+            <input id="loginAccount" name="username" type="text" placeholder="请输入账号" autocomplete="username" maxlength="80" autocapitalize="none" spellcheck="false" required aria-describedby="loginAccountError">
+          </div>
+          <p class="field-error" id="loginAccountError" hidden>请输入账号。</p>
+        </div>
+
+        <div class="field">
+          <label for="loginPassword">密码</label>
+          <div class="field-control field-control--password">
+            <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5.5" y="10" width="13" height="10" rx="2"/>
+              <path d="M8.5 10V7.5a3.5 3.5 0 1 1 7 0V10M12 14v2"/>
+            </svg>
+            <input id="loginPassword" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" maxlength="100" required aria-describedby="loginPasswordError">
+            <button class="password-toggle" id="loginPasswordToggle" type="button" aria-label="显示密码" aria-controls="loginPassword">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 12s3.25-5.5 9-5.5 9 5.5 9 5.5-3.25 5.5-9 5.5S3 12 3 12Z"/>
+                <circle cx="12" cy="12" r="2.25"/>
+                <path class="eye-slash" d="m5 5 14 14"/>
+              </svg>
+            </button>
+          </div>
+          <p class="field-error" id="loginPasswordError" hidden>请输入密码。</p>
+        </div>
+
+        <p class="field-error" id="loginFailure" role="alert" hidden></p>
+        <button class="login-button" type="submit">登录</button>
+      </form>
+
+      <footer class="login-help">账号或密码有问题？请联系管理员。</footer>
+    </section>
+  </main>
+</body>
+</html>

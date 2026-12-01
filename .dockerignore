@@ -1,0 +1,12 @@
+**
+!requirements.txt
+!backend/
+backend/**
+!backend/*.py
+!frontend/
+frontend/**
+!frontend/*.html
+!frontend/*.css
+!frontend/*.js
+!frontend/juguang-logo.png
+!frontend/login-background-*.webp

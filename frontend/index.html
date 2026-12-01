@@ -2,30 +2,47 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=1280">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>企业检索 · 获客中台</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="topbar">
-  <a class="topbar__brand" href="#search"><span class="topbar__logo" aria-hidden="true"></span><span class="topbar__product">获客中台</span></a>
-  <span class="topbar__avatar" aria-hidden="true">陈</span>
-</header>
-<aside class="sider">
-  <nav class="menu" aria-label="工作台导航">
-    <div class="menu__group">获客</div>
+<header class="workbench-bar" id="workbenchBar" hidden>
+  <a class="workbench-brand" id="workbenchHome" href="#search" aria-label="聚光科技，返回企业检索">
+    <img src="juguang-logo.png" width="480" height="163" alt="聚光科技 Concentrate Ai">
+  </a>
+  <nav class="workbench-nav" id="workbenchNav" aria-label="工作台导航" hidden>
     <a class="menu__item" href="#search" data-page="search">企业检索</a>
     <a class="menu__item" href="#leads" data-page="leads">线索库</a>
     <a class="menu__item" href="#records" data-page="records">触达记录</a>
-    <div class="menu__group">配置</div>
-    <a class="menu__item" href="#sources" data-page="sources">数据源管理</a>
-    <a class="menu__item" href="#send-settings" data-page="send-settings">发送设置</a>
+    <details class="workbench-config" id="workbenchConfig">
+      <summary class="menu__item workbench-config__toggle">配置</summary>
+      <div class="workbench-config__links">
+        <a class="menu__item" href="#sources" data-page="sources">数据源管理</a>
+        <a class="menu__item" href="#ai-writing" data-page="ai-writing">AI 写作</a>
+        <a class="menu__item" href="#send-settings" data-page="send-settings">发送设置</a>
+      </div>
+    </details>
   </nav>
-</aside>
+  <div class="workbench-account" id="workbenchAccount" hidden>
+    <button class="btn btn--default" id="workbenchSignOut" type="button">退出登录</button>
+  </div>
+</header>
 
-<main class="content">
-  <section id="page-search" class="workspace-page" aria-labelledby="searchTitle">
+<main class="content" id="aiFileMode" hidden>
+  <section class="card login-card login-page" aria-labelledby="localServiceTitle">
+    <h1 class="page-title" id="localServiceTitle">迁移旧版工作台数据</h1>
+    <p class="page-desc">运行工作台启动文件后打开登录页。旧版浏览器数据可先导出，登录后再导入。</p>
+    <div class="settings-form__actions ai-form-actions">
+      <button class="btn btn--default" type="button" id="aiExportData">导出本地数据</button>
+      <a class="btn btn--primary workflow-link" href="http://127.0.0.1:8765/login">打开登录页</a>
+    </div>
+  </section>
+</main>
+
+<main class="content" id="workbenchContent" hidden>
+  <section id="page-search" class="workspace-page" hidden aria-labelledby="searchTitle">
     <header class="page-head">
       <div class="page-head__row"><h1 class="page-title" id="searchTitle">企业检索</h1></div>
       <p class="page-desc">用企业关键词或国标行业查找企业，可叠加地区及联系方式条件。</p>
@@ -90,7 +107,7 @@
           </div>
         </div>
       </div>
-      <div class="table-wrap" id="tableWrap" hidden>
+      <div class="table-wrap" id="tableWrap" role="region" aria-label="企业检索结果" tabindex="0" hidden>
         <table class="table result-table" id="table">
           <thead><tr>
             <th class="col-check" scope="col"><input type="checkbox" id="checkAll" data-select-page aria-label="全选本页企业"></th>
@@ -121,11 +138,15 @@
         <select class="select select--sm" id="pageSize" aria-label="每页条数">
           <option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option>
         </select>
-        <button class="pager__btn" id="prevPage" aria-label="上一页">‹</button>
-        <div class="pager__pages" id="pages"></div>
-        <button class="pager__btn" id="nextPage" aria-label="下一页">›</button>
-        <label class="pager__total" for="jumpPage">跳至</label>
-        <input class="input input--pager" id="jumpPage" inputmode="numeric" value="1"><span class="pager__total">页</span>
+        <div class="pager__navigation">
+          <button class="pager__btn" id="prevPage" aria-label="上一页">‹</button>
+          <div class="pager__pages" id="pages"></div>
+          <button class="pager__btn" id="nextPage" aria-label="下一页">›</button>
+        </div>
+        <div class="pager__jump">
+          <label class="pager__total" for="jumpPage">跳至</label>
+          <input class="input input--pager" id="jumpPage" inputmode="numeric" value="1"><span class="pager__total">页</span>
+        </div>
       </nav>
     </section>
   </section>
@@ -167,7 +188,7 @@
         <button class="btn btn--primary" type="button" id="btnSendLeads">发送企业介绍</button>
       </div>
     </div>
-    <div class="table-wrap" id="leadsTableWrap" hidden>
+    <div class="table-wrap" id="leadsTableWrap" role="region" aria-label="线索库结果" tabindex="0" hidden>
       <table class="table workflow-table workflow-table--leads" aria-label="线索库列表">
         <thead>
           <tr><th scope="col" class="col-check"><input type="checkbox" id="checkAllLeads" data-select-page aria-label="全选本页线索"></th><th scope="col">企业名称</th><th scope="col">地区 / 行业</th><th scope="col">联系方式</th><th scope="col">数据来源</th><th scope="col" class="center">邮箱状态</th><th scope="col">操作</th></tr>
@@ -217,7 +238,7 @@
         <div class="workflow-chips" id="recordsChips" aria-label="已生效筛选"></div>
       </div>
     </div>
-    <div class="table-wrap" id="recordsTableWrap" hidden>
+    <div class="table-wrap" id="recordsTableWrap" role="region" aria-label="触达记录结果" tabindex="0" hidden>
       <table class="table workflow-table workflow-table--records" aria-label="触达记录列表">
         <thead>
           <tr><th scope="col">收件企业 / 邮箱</th><th scope="col">邮件主题</th><th scope="col" class="num">投递时间</th><th scope="col" class="center">投递状态</th><th scope="col">操作</th></tr>
@@ -247,7 +268,7 @@
         <span class="toolbar__count">共 <b id="sourcesTotal">0</b> 个查询系统</span>
       </div>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap" role="region" aria-label="查询系统列表" tabindex="0">
       <table class="table workflow-table workflow-table--sources" aria-label="数据源列表">
         <thead>
           <tr><th scope="col">查询系统 / 类型</th><th scope="col">主要字段</th><th scope="col">查询范围</th><th scope="col" class="center">配置状态</th><th scope="col">操作</th></tr>
@@ -257,6 +278,118 @@
     </div>
   </section>
 </section>
+<section id="page-ai-writing" class="workspace-page" hidden aria-labelledby="aiWritingTitle">
+  <header class="page-head">
+    <div class="page-head__row ai-page-heading">
+      <h1 class="page-title" id="aiWritingTitle">AI 写作</h1>
+      <div class="page-head__actions ai-page-actions">
+        <button class="btn btn--text" type="button" id="aiImportData" hidden>导入本地数据</button>
+        <button class="btn btn--primary" type="button" id="aiNewDraft" hidden>新建文稿</button>
+        <button class="btn btn--default" type="button" id="aiBackToDrafts" hidden>返回文稿列表</button>
+      </div>
+    </div>
+    <p class="page-desc">根据我方企业资料生成合作邮件，保存后可在发送设置中使用。</p>
+  </header>
+  <input type="file" id="aiImportFile" accept=".json,application/json" aria-label="选择工作台数据备份" hidden>
+  <section class="card" id="aiDraftLibrary" hidden aria-labelledby="aiLibraryTitle">
+    <div class="toolbar">
+      <div class="toolbar__left">
+        <h2 class="section__title toolbar-title" id="aiLibraryTitle">邮件文稿</h2>
+        <span class="toolbar__count" id="aiDraftTotal" hidden></span>
+      </div>
+    </div>
+    <div id="aiDraftLoading" class="skeleton-list" aria-label="正在加载文稿" hidden>
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+    <div class="state" id="aiDraftEmpty" hidden>
+      <p class="state__title" id="aiDraftStateTitle">还没有邮件文稿</p>
+      <p class="state__desc" id="aiDraftStateDetail">新建文稿后可生成主题和正文。</p>
+      <button class="btn btn--default" type="button" id="aiRetryDrafts" hidden>重试加载</button>
+    </div>
+    <div class="table-wrap" id="aiDraftTable" role="region" tabindex="0" aria-label="邮件文稿列表" hidden>
+      <table class="table ai-draft-table">
+        <thead><tr><th scope="col">邮件主题</th><th scope="col" class="num">正文字数</th><th scope="col">更新时间</th><th scope="col">操作</th></tr></thead>
+        <tbody id="aiDraftRows"></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="ai-editor" id="aiDraftEditor" hidden>
+    <div>
+      <form class="card" id="aiProfileForm" aria-labelledby="aiProfileTitle" novalidate>
+        <h2 class="section__title" id="aiProfileTitle">我方企业资料</h2>
+        <div class="compose-grid">
+          <div class="field field--block">
+            <label class="field__label" for="aiCompanyName"><span class="req" aria-hidden="true">*</span> 企业名称</label>
+            <input class="input" id="aiCompanyName" maxlength="80" required aria-describedby="aiCompanyNameError">
+            <p class="field__err" id="aiCompanyNameError" hidden>请填写我方企业名称。</p>
+          </div>
+          <div class="field field--block">
+            <label class="field__label" for="aiCompanySignature">发件署名</label>
+            <input class="input" id="aiCompanySignature" maxlength="80">
+          </div>
+        </div>
+        <div class="field field--block">
+          <label class="field__label" for="aiCompanyProducts"><span class="req" aria-hidden="true">*</span> 主营产品或服务</label>
+          <textarea class="textarea ai-profile-text" id="aiCompanyProducts" rows="3" maxlength="1200" required aria-describedby="aiCompanyProductsError"></textarea>
+          <p class="field__err" id="aiCompanyProductsError" hidden>请填写主营产品或服务。</p>
+        </div>
+        <div class="field field--block">
+          <label class="field__label" for="aiCompanyAdvantages">优势或应用场景</label>
+          <textarea class="textarea ai-profile-text" id="aiCompanyAdvantages" rows="2" maxlength="1200"></textarea>
+        </div>
+        <div class="settings-form__actions"><button class="btn btn--default" id="aiSaveProfile" type="submit">保存企业资料</button></div>
+      </form>
+      <form class="card" id="aiGenerateForm" aria-labelledby="aiGenerateTitle">
+        <h2 class="section__title" id="aiGenerateTitle">生成条件</h2>
+        <div class="field field--block">
+          <label class="field__label" for="aiTarget">目标客户或行业</label>
+          <input class="input" id="aiTarget" maxlength="150" placeholder="例如 通用设备制造企业">
+        </div>
+        <div class="compose-grid ai-options">
+          <div class="field field--block">
+            <label class="field__label" for="aiPurpose">沟通目的</label>
+            <select class="select" id="aiPurpose"><option>介绍产品或服务</option><option>邀约沟通</option><option>跟进合作</option></select>
+          </div>
+          <div class="field field--block">
+            <label class="field__label" for="aiLengthRange">正文字数</label>
+            <select class="select" id="aiLengthRange" aria-describedby="aiLengthHelp"><option value="short">100–180 字</option><option value="medium" selected>181–300 字</option><option value="long">301–500 字</option></select>
+          </div>
+        </div>
+        <p class="field__help" id="aiLengthHelp">按正文非空白字符计算。</p>
+        <p class="field__err" id="aiGenerateFeedback" role="status" hidden></p>
+        <div class="settings-form__actions"><button class="btn btn--primary" id="aiGenerate" type="submit">生成邮件</button></div>
+      </form>
+    </div>
+    <form class="card ai-draft-form" id="aiDraftForm" aria-labelledby="aiEditorTitle" novalidate>
+      <div class="field__head ai-editor-heading">
+        <h2 class="section__title" id="aiEditorTitle">新建文稿</h2>
+        <span class="muted" id="aiDraftCount" aria-live="polite"></span>
+      </div>
+      <div class="field field--block">
+        <label class="field__label" for="aiDraftSubject"><span class="req" aria-hidden="true">*</span> 邮件主题</label>
+        <input class="input" id="aiDraftSubject" maxlength="160" required aria-describedby="aiDraftSubjectError">
+        <p class="field__err" id="aiDraftSubjectError" hidden></p>
+      </div>
+      <div class="field field--block">
+        <div class="field__head">
+          <label class="field__label" for="aiDraftBody"><span class="req" aria-hidden="true">*</span> 邮件正文</label>
+          <div class="var-chips" id="aiDraftVars" role="group" aria-label="插入正文变量">
+            <button type="button" class="chip chip--btn" data-var="{{企业名称}}">企业名称</button><button type="button" class="chip chip--btn" data-var="{{联系人}}">联系人</button><button type="button" class="chip chip--btn" data-var="{{我方业务}}">我方业务</button><button type="button" class="chip chip--btn" data-var="{{目标行业}}">目标行业</button><button type="button" class="chip chip--btn" data-var="{{发件人}}">发件人</button>
+          </div>
+        </div>
+        <textarea class="textarea" id="aiDraftBody" rows="12" maxlength="5000" required aria-describedby="aiDraftBodyError"></textarea>
+        <p class="field__err" id="aiDraftBodyError" hidden></p>
+      </div>
+      <p class="field__help" id="aiDraftLengthNotice" hidden>当前正文超出所选字数范围，可继续编辑。</p>
+      <p class="field__err" id="aiDraftFeedback" role="status" hidden></p>
+      <div class="settings-form__actions ai-form-actions">
+        <button class="btn btn--default" id="aiPreviewDraft" type="button">预览邮件</button>
+        <button class="btn btn--default" id="aiSaveDraft" type="submit">保存文稿</button>
+      </div>
+    </form>
+  </div>
+</section>
+
 <section id="page-send-settings" class="workspace-page" hidden aria-labelledby="sendSettingsTitle">
   <header class="page-head">
     <h1 class="page-title" id="sendSettingsTitle">发送设置</h1>
@@ -264,6 +397,14 @@
   </header>
   <form class="card settings-form" id="sendContentForm" aria-labelledby="sendContentTitle" novalidate>
     <h2 class="section__title" id="sendContentTitle">默认发送内容</h2>
+    <div class="field field--block" id="sendAiDrafts" hidden>
+      <label class="field__label" for="sendAiDraftChoice">已保存的 AI 文稿</label>
+      <div class="ai-apply-draft">
+        <select class="select" id="sendAiDraftChoice" aria-describedby="sendAiDraftFeedback" disabled><option value="">选择文稿</option></select>
+        <button class="btn btn--default" id="sendApplyAiDraft" type="button" disabled>应用文稿</button>
+      </div>
+      <p class="field__help" id="sendAiDraftFeedback" role="status" hidden></p>
+    </div>
     <div class="field field--block">
       <label class="field__label" for="sendContentSubject"><span class="req" aria-hidden="true">*</span> 邮件主题</label>
       <input class="input" id="sendContentSubject" maxlength="160" required aria-describedby="sendContentSubjectError">
@@ -461,6 +602,7 @@
 <div class="toast-wrap" id="toastWrap" role="status" aria-live="polite"></div>
 <script src="company-data.js"></script>
 <script src="app.js"></script>
+<script src="ai-writing.js"></script>
 </body>
 </html>
 

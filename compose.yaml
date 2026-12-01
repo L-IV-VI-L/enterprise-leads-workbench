@@ -1,0 +1,48 @@
+name: enterprise-leads
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      WORKBENCH_PUBLIC_ORIGIN: "https://${WORKBENCH_DOMAIN:?请在 .env 填写 WORKBENCH_DOMAIN}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+    volumes:
+      - workbench-data:/var/lib/workbench
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      WORKBENCH_DOMAIN: "${WORKBENCH_DOMAIN:?请在 .env 填写 WORKBENCH_DOMAIN}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  workbench-data:
+  caddy-data:
+  caddy-config:
