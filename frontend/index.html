@@ -49,7 +49,7 @@
     </header>
     <section class="kpi-grid" aria-label="本轮检索指标">
       <div class="kpi"><p class="kpi__label">检索结果</p><p class="kpi__value" id="kpiTotal">0</p><p class="kpi__sub" id="kpiScope">本轮企业数</p></div>
-      <div class="kpi"><p class="kpi__label">邮箱可用</p><p class="kpi__value" id="kpiEmail">0</p><p class="kpi__sub" id="kpiEmailRate">邮箱可用率 -</p></div>
+      <div class="kpi"><p class="kpi__label">已收录邮箱</p><p class="kpi__value" id="kpiEmail">0</p><p class="kpi__sub" id="kpiEmailRate">邮箱收录率 -</p></div>
       <div class="kpi"><p class="kpi__label">已加入线索库</p><p class="kpi__value" id="kpiSaved">0</p><p class="kpi__sub">本轮结果中已收藏的企业</p></div>
       <div class="kpi"><p class="kpi__label">已送达</p><p class="kpi__value" id="kpiSent">0</p><p class="kpi__sub">本轮结果中已送达的企业</p></div>
     </section>
@@ -112,7 +112,7 @@
           <thead><tr>
             <th class="col-check" scope="col"><input type="checkbox" id="checkAll" data-select-page aria-label="全选本页企业"></th>
             <th scope="col">企业名称</th><th class="col-contact" scope="col">联系人</th><th class="col-tel num" scope="col">手机号</th>
-            <th class="col-email" scope="col">邮箱</th><th class="col-match num" scope="col">匹配度</th><th class="col-status center" scope="col">邮箱状态</th>
+            <th class="col-email" scope="col">邮箱</th><th class="col-match num" scope="col">匹配度</th>
           </tr></thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -167,7 +167,7 @@
         <input class="input" id="leadsKeyword" name="keyword" type="search" placeholder="企业名称或统一社会信用代码">
       </div>
       <div class="field">
-        <label class="field__label" for="leadsSource">数据来源</label>
+        <label class="field__label" for="leadsSource">查询系统</label>
         <select class="select" id="leadsSource" name="facet"><option value="">全部来源</option></select>
       </div>
       <div class="filter__actions">
@@ -191,7 +191,7 @@
     <div class="table-wrap" id="leadsTableWrap" role="region" aria-label="线索库结果" tabindex="0" hidden>
       <table class="table workflow-table workflow-table--leads" aria-label="线索库列表">
         <thead>
-          <tr><th scope="col" class="col-check"><input type="checkbox" id="checkAllLeads" data-select-page aria-label="全选本页线索"></th><th scope="col">企业名称</th><th scope="col">地区 / 行业</th><th scope="col">联系方式</th><th scope="col">数据来源</th><th scope="col" class="center">邮箱状态</th><th scope="col">操作</th></tr>
+          <tr><th scope="col" class="col-check"><input type="checkbox" id="checkAllLeads" data-select-page aria-label="全选本页线索"></th><th scope="col">企业名称</th><th scope="col">地区 / 行业</th><th scope="col">联系方式</th><th scope="col">查询系统</th><th scope="col">操作</th></tr>
         </thead>
         <tbody id="leadsRows"></tbody>
       </table>

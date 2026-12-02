@@ -246,7 +246,6 @@ html:has(> .login-view) { scrollbar-gutter: auto; }
 .col-tel { width: 132px; }
 .col-email { width: 232px; }
 .col-match { width: 72px; }
-.col-status { width: 84px; }
 .cell-main { font-size: var(--el-font-size-base); }
 .cell-sub { font-size: var(--el-font-size-extra-small); color: var(--el-text-color-secondary); margin-top: var(--space-1); }
 .table td.col-email { font-size: var(--el-font-size-small); }
@@ -499,7 +498,6 @@ html { scrollbar-gutter: stable; }
 .input--result { width: 172px; }
 .result-table { min-width: 800px; }
 .result-table .col-email { width: 208px; }
-.result-table .col-status { width: 96px; }
 .result-table tbody tr { cursor: default; }
 .row-title { display: block; max-width: 100%; border: 0; padding: 0; background: none; color: var(--el-color-primary); font: inherit; text-align: left; cursor: pointer; }
 .row-title:hover { text-decoration: underline; }

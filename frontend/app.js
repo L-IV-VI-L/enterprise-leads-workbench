@@ -2425,14 +2425,15 @@ const LEAD_MOBILE_PREFIXES = [
 const LEAD_INTERNATIONAL_CITIES = new Set(['深圳', '杭州', '青岛', '成都', '天津']);
 const LEAD_CITY_COUNTS = { qcc: 100, tianyancha: 86, qixin: 78 };
 const LEAD_NAME_SORTER = new Intl.Collator('zh-CN');
-const PUBLIC_COMPANY_SOURCE = '深交所股票列表 · 东方财富公司概况';
+const PUBLIC_COMPANY_SOURCE = '东方财富公开企业概况';
 const WORKBENCH_COMPANY_SOURCE = '工作台档案';
 const PUBLIC_EMAIL_PENDING = '公开邮箱待验证';
+const PUBLIC_RESULT_PAGES = 2;
 const DOMESTIC_MAIL_DOMAINS = new Set(['qq.com', '163.com', '126.com']);
 const emailDomain = (email) => normalizedLeadText(email).trim().split('@')[1];
 const companyNameKey = (value) => normalizedLeadText(value).replace(/\s+/g, '');
 const companyNameStem = (name) => companyNameKey(name).replace(/(?:股份有限公司|有限责任公司|有限公司)$/, '');
-const isPublicCompany = (id) => /^szse:\d{6}$/.test(id);
+const isPublicCompany = (id) => /^(?:szse:\d{6}|eastmoney:\d{6}\.(?:SH|BJ|NQ)|public:[a-z0-9-]+)$/.test(id);
 const publicCompanies = indexPublicCompanies(typeof PUBLIC_COMPANIES === 'undefined' ? [] : PUBLIC_COMPANIES);
 let leadCatalog;
 
@@ -2450,14 +2451,14 @@ function indexPublicCompanies(rows) {
   for (const row of rows) {
     if (byExactKey.has(companyNameKey(row.name)) || credits.has(row.credit)) continue;
     companies.push(row);
-    for (const value of [row.id, row.name, row.stockCode, row.credit]) {
+    for (const value of [row.id, row.name, row.stockCode, row.credit, ...(row.stockAliases || [])]) {
       const key = companyNameKey(value);
       if (key) byExactKey.set(key, row);
     }
     names.add(companyNameStem(row.name));
     if (row.credit) credits.add(row.credit);
     if (row.mobile) mobiles.add(row.mobile);
-    for (const number of row.tel.normalize('NFKC').split(/[,;、/\n]+/)) {
+    for (const number of (row.tel || '').normalize('NFKC').split(/[,;、/\n]+/)) {
       const mobile = number.replace(/\D/g, '').match(/^(?:86)?(1[3-9]\d{9})$/);
       if (mobile) mobiles.add(mobile[1]);
     }
@@ -2481,7 +2482,7 @@ function indexPublicCompanies(rows) {
     let addressLayout = 'district';
     if (/[楼层栋幢室]/.test(row.address)) addressLayout = 'building';
     else if (/(?:园区|产业园|工业园|工业区|开发区|科技园)/.test(row.address)) addressLayout = 'park';
-    else if (/[路街道].*\d+\s*号/.test(row.address.normalize('NFKC'))) addressLayout = 'road';
+    else if (/[路街道].*\d+\s*号/.test((row.address || '').normalize('NFKC'))) addressLayout = 'road';
 
     const style = {
       nameLayout,
@@ -2650,7 +2651,7 @@ function leadMatch(ownCode, leaf, key, hasEmail) {
   if (ownCode === leaf.code && leaf.code.length === 4) fit = 23;
   else if (ownCode.length >= 3 && ownCode.slice(0, 3) === leaf.code.slice(0, 3)) fit = 19;
   else if (ownCode.length >= 2 && ownCode.slice(0, 2) === leaf.group) fit = 15;
-  else if (ownCode && (ownCode === leaf.cat || leadCatalog.byScope.get(ownCode)?.[0]?.cat === leaf.cat)) fit = 9;
+  else if (ownCode && industryPath(ownCode)[0] === leaf.cat) fit = 9;
   return (627 + fit * 10 + leadNumber(key, 'match', 109) + (hasEmail ? 17 : 0)) / 10;
 }
 
@@ -2868,7 +2869,7 @@ function publicCompanyForSource(row, source, ownCode) {
   const industry = { cat: row.cat, group: row.subCode, code: row.industryCode };
   return {
     ...row,
-    tel: row.mobile,
+    tel: row.mobile || '',
     publicTel: row.publicTel || row.tel,
     email,
     emailSource: email ? row.emailSource : '',
@@ -2876,7 +2877,7 @@ function publicCompanyForSource(row, source, ownCode) {
     scope: row.mainBusiness,
     match: leadMatch(ownCode, industry, row.id, Boolean(email)),
     source: source.k,
-    sourceName: PUBLIC_COMPANY_SOURCE,
+    sourceName: row.sourceName || PUBLIC_COMPANY_SOURCE,
   };
 }
 
@@ -2897,7 +2898,7 @@ function companyKeywordRank(company, tokens, exactKey) {
   const stockCode = normalizedLeadText(company.stockCode);
   const shortName = normalizedLeadText(company.stockShortName);
   if ([companyNameKey(name), code, stockCode, companyNameKey(shortName)].includes(exactKey)) return tokens.length * 8 + 1;
-  const fields = [company.legal, company.address.replace(/\s/g, ''), company.scope].map(normalizedLeadText);
+  const fields = [company.legal, normalizedLeadText(company.address).replace(/\s/g, ''), company.scope].map(normalizedLeadText);
   let rank = 0;
   for (const token of tokens) {
     if (/^1\d{10}$/.test(token)) {
@@ -2913,32 +2914,9 @@ function companyKeywordRank(company, tokens, exactKey) {
 }
 
 function orderCompanyResults(results) {
-  const groups = new Map();
   results.sort((left, right) => right.rank - left.rank || right.company.match - left.company.match
     || LEAD_NAME_SORTER.compare(left.company.name, right.company.name));
-
-  for (const { company, rank } of results) {
-    if (!groups.has(rank)) groups.set(rank, { publicRows: [], generated: [] });
-    const group = groups.get(rank);
-    (isPublicCompany(company.id) ? group.publicRows : group.generated).push(company);
-  }
-
-  return [...groups.values()].flatMap(({ publicRows, generated }) => {
-    if (!publicRows.length) return generated;
-    if (!generated.length) return publicRows;
-    const ordered = generated.slice(0, 2);
-    let generatedIndex = ordered.length;
-    let publicIndex = 1;
-    ordered.push(publicRows[0]);
-
-    const remainingPublic = publicRows.length - 1;
-    const remainingRows = remainingPublic + generated.length - generatedIndex;
-    for (let position = 1; position <= remainingRows; position += 1) {
-      const publicCount = Math.floor(position * remainingPublic / remainingRows);
-      ordered.push(publicCount >= publicIndex ? publicRows[publicIndex++] : generated[generatedIndex++]);
-    }
-    return ordered;
-  });
+  return results.map(({ company }) => company);
 }
 
 function genCompanies({ cat = '', sub = '', industryCode = '', ownCode = '', source, keyword = '', region = '', contact = '' } = {}) {
@@ -2949,7 +2927,6 @@ function genCompanies({ cat = '', sub = '', industryCode = '', ownCode = '', sou
   const regionName = String(region).trim();
   if (!code && !tokens.length) return [];
 
-  leadCatalog ||= buildLeadCatalog();
   const results = [];
   const addResult = (company) => {
     if (!matchesContact(company, contact)) return;
@@ -2968,35 +2945,44 @@ function genCompanies({ cat = '', sub = '', industryCode = '', ownCode = '', sou
       addResult(company);
     }
   }
-  if (exact) return [];
+  return orderCompanyResults(results);
+}
 
+function genSimulatedCompanies({ cat = '', sub = '', industryCode = '', ownCode = '', source, keyword = '', region = '', contact = '' }) {
+  const selectedSource = SOURCES.find((item) => item.k === source) || SOURCES[0];
+  const tokens = leadKeywordTokens(keyword);
+  const keywordKey = companyNameKey(keyword);
+  const code = String(industryCode || sub || cat);
+  if ((!code && !tokens.length) || publicCompanies.byExactKey.has(keywordKey)) return [];
+
+  leadCatalog ||= buildLeadCatalog();
   const leaves = code ? leadCatalog.byScope.get(code) || [] : leadCatalog.all;
-  const regions = regionName ? CITIES.filter((city) => city.n === regionName) : CITIES;
+  const regions = region ? CITIES.filter((city) => city.n === String(region).trim()) : CITIES;
   const exactCredit = tokens.length === 1 && /^[159][159][0-9]{6}[a-y0-9]{10}$/.test(tokens[0]) ? tokens[0].toUpperCase() : '';
   const exactMobile = tokens.length === 1 && /^1[3-9]\d{9}$/.test(tokens[0]) ? tokens[0] : '';
   const cities = exactCredit ? regions.filter((city) => city.code === exactCredit.slice(2, 8)) : regions;
-  if (!leaves.length || !cities.length) return orderCompanyResults(results);
+  if (!leaves.length || !cities.length) return [];
   leadCatalog.profiles ||= buildCompanyProfiles(leadCatalog.all);
 
-  const addCompany = (city, leaf, variant) => {
-    const credit = companyCredit(city, leaf, variant.ordinal, variant.previousGroup);
-    if (publicCompanies.credits.has(credit) || (exactCredit && credit !== exactCredit)
-      || (exactMobile && leadMobile(credit) !== exactMobile)) return;
-    addResult(buildCompany(city, leaf, selectedSource, ownCode, variant, credit));
-  };
-
+  const results = [];
   for (const leaf of leaves) {
     if ((cat && leaf.cat !== cat) || (sub && leaf.group !== sub)) continue;
-
     for (const city of cities) {
       if (leaf.cat === 'T' && !LEAD_INTERNATIONAL_CITIES.has(city.n)) continue;
       const variants = companyVariants(city, leaf);
       const visibleRecords = variants.filter((variant) => !variant.previousGroup
         || leadNumber(variant.key, 'visibility-' + selectedSource.k, 100) < LEAD_CITY_COUNTS[selectedSource.k]);
-      for (const variant of visibleRecords.length ? visibleRecords : variants.slice(0, 1)) addCompany(city, leaf, variant);
+      for (const variant of visibleRecords.length ? visibleRecords : variants.slice(0, 1)) {
+        const credit = companyCredit(city, leaf, variant.ordinal, variant.previousGroup);
+        if (publicCompanies.credits.has(credit) || (exactCredit && credit !== exactCredit)
+          || (exactMobile && leadMobile(credit) !== exactMobile)) continue;
+        const company = buildCompany(city, leaf, selectedSource, ownCode, variant, credit);
+        if (!matchesContact(company, contact)) continue;
+        const rank = companyKeywordRank(company, tokens, keywordKey);
+        if (rank >= 0) results.push({ company, rank });
+      }
     }
   }
-
   return orderCompanyResults(results);
 }
 
@@ -3007,7 +2993,6 @@ const SEND_RATE_KEY = 'enterprise-leads.send-rate.v1';
 const DEFAULT_SEND_RATE = 20;
 const SEND_RATES = [10, 20, 30];
 const NUMBER = new Intl.NumberFormat('zh-CN');
-const EMAIL_TAG = { 邮箱可用: 'success', 待验证: 'warning', 无法送达: 'danger', 未收录: 'info' };
 const DELIVERY_TAG = { 发送中: 'primary', 已送达: 'success', 发送失败: 'danger', 已跳过: 'info' };
 const SEARCH_INPUTS = ['#companyKeyword', '#fInd', '#fCat', '#fRegion', '#fSource', '#contactFilter', '#btnReset'];
 const PAGE_TITLES = {
@@ -3074,6 +3059,7 @@ const state = {
   page: 1,
   pageSize: 10,
   list: [],
+  simulated: [],
   selected: new Set(),
   selectedLeads: new Set(),
   view: 'first',
@@ -3279,6 +3265,7 @@ async function fetchCompanies(event) {
   state.filters = filters;
   state.page = 1;
   state.list = [];
+  state.simulated = [];
   state.selected.clear();
   $('#resultKeyword').value = '';
   $('#searchSource').textContent = sourceName(filters.source);
@@ -3290,9 +3277,11 @@ async function fetchCompanies(event) {
   try {
     await new Promise((resolve) => setTimeout(resolve, 160));
     const results = genCompanies(filters);
+    const simulated = genSimulatedCompanies(filters);
     await loading;
     state.list = results;
-    state.view = state.list.length ? 'data' : 'empty';
+    state.simulated = simulated;
+    state.view = state.list.length || state.simulated.length ? 'data' : 'empty';
   } catch (error) {
     await loading;
     console.error('企业检索异常', error);
@@ -3308,6 +3297,7 @@ function clearSearchResults() {
   state.view = 'first';
   state.filters = null;
   state.list = [];
+  state.simulated = [];
   state.selected.clear();
   state.page = 1;
   renderAppliedFilters();
@@ -3330,13 +3320,67 @@ function removeSearchFilter(key) {
   else clearSearchResults();
 }
 
-function visibleResults() {
-  const query = normalizedLeadText(fieldValue('#resultKeyword'));
-  if (!query) return state.list;
+function searchResultGroups(ignoreResultKeyword = false) {
+  const query = ignoreResultKeyword ? '' : normalizedLeadText(fieldValue('#resultKeyword'));
+  const frontSize = state.pageSize * PUBLIC_RESULT_PAGES;
+  if (!query) {
+    const publicRows = state.list.slice(0, frontSize);
+    return { publicRows, simulatedRows: state.simulated.slice(publicRows.length) };
+  }
   const exact = publicCompanies.byExactKey.get(companyNameKey(query));
-  if (exact) return state.list.filter(({ id }) => id === exact.id);
-  return state.list.filter((row) => [row.name, row.credit, row.stockShortName, row.stockCode]
-    .some((value) => normalizedLeadText(value).includes(query)));
+  if (exact) return { publicRows: state.list.filter(({ id }) => id === exact.id), simulatedRows: [] };
+  const matches = (row) => [row.name, row.credit, row.stockShortName, row.stockCode, ...(row.stockAliases || [])]
+    .some((value) => normalizedLeadText(value).includes(query));
+  const publicRows = state.list.filter(matches).slice(0, frontSize);
+  return { publicRows, simulatedRows: state.simulated.filter(matches).slice(publicRows.length) };
+}
+
+function visibleResults(ignoreResultKeyword = false) {
+  const { publicRows, simulatedRows } = searchResultGroups(ignoreResultKeyword);
+  const rows = publicRows.concat(simulatedRows);
+  for (let page = 0; page < PUBLIC_RESULT_PAGES; page++) {
+    const start = page * state.pageSize;
+    const end = Math.min(start + state.pageSize, rows.length);
+    const pageRows = rows.slice(start, end);
+    const incomplete = pageRows.flatMap((row, index) => row.contact && row.tel ? [] : [start + index]);
+    const existing = pageRows.length - incomplete.length;
+    const missing = Math.round(pageRows.length * 0.7) - existing;
+    if (missing <= 0) continue;
+
+    const blankCount = incomplete.length - missing;
+    const blankIndices = new Set();
+    const pageKey = pageRows.map(({ id }) => id).join('/');
+    for (let group = 0; group < blankCount; group++) {
+      const first = Math.floor(group * incomplete.length / blankCount);
+      const limit = Math.floor((group + 1) * incomplete.length / blankCount);
+      const offset = leadNumber(pageKey, 'blank-contact-' + group, limit - first);
+      blankIndices.add(incomplete[first + offset]);
+    }
+
+    for (const index of incomplete) {
+      if (blankIndices.has(index)) continue;
+      const row = rows[index];
+      const key = 'sample-contact:' + row.id;
+      rows[index] = {
+        ...row,
+        sampleContact: row.contact ? '' : companyContact(key, row.cat).contact,
+        sampleMobile: row.tel ? '' : maskMobile(leadMobile(key)),
+      };
+    }
+  }
+  return rows;
+}
+
+function maskMobile(value) {
+  return String(value ?? '').replace(/(?<!\d)(1[3-9]\d)\d{4}(\d{4})(?!\d)/g, '$1****$2');
+}
+
+function resultPagination() {
+  const rows = visibleResults();
+  const pages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+  const page = Math.min(state.page, pages);
+  const start = (page - 1) * state.pageSize;
+  return { count: rows.length, page, pages, pageRows: rows.slice(start, start + state.pageSize) };
 }
 
 function selectedResults() {
@@ -3344,13 +3388,14 @@ function selectedResults() {
 }
 
 function updateKpis() {
-  const ids = new Set(state.list.map(({ id }) => id));
-  const available = state.list.filter(({ status }) => status === '邮箱可用').length;
+  const results = visibleResults(true);
+  const ids = new Set(results.map(({ id }) => id));
+  const withEmail = results.filter(({ email }) => email).length;
   const saved = state.saved.filter(({ id }) => ids.has(id)).length;
   const sent = new Set(state.deliveries.filter(({ leadId, status }) => ids.has(leadId) && status === '已送达').map(({ leadId }) => leadId));
   $('#kpiTotal').textContent = NUMBER.format(ids.size);
-  $('#kpiEmail').textContent = NUMBER.format(available);
-  $('#kpiEmailRate').textContent = ids.size ? '邮箱可用率 ' + Math.round(available / ids.size * 100) + '%' : '邮箱可用率 -';
+  $('#kpiEmail').textContent = NUMBER.format(withEmail);
+  $('#kpiEmailRate').textContent = ids.size ? '邮箱收录率 ' + Math.round(withEmail / ids.size * 100) + '%' : '邮箱收录率 -';
   $('#kpiSaved').textContent = NUMBER.format(saved);
   $('#kpiSent').textContent = NUMBER.format(sent.size);
   $('#kpiScope').textContent = state.view === 'data' ? sourceName(state.filters.source) : '本轮企业数';
@@ -3403,9 +3448,10 @@ function bindTableSelection(card, selection, afterChange) {
 
 function renderSearchExports() {
   const menu = $('#resultExport');
-  menu.hidden = !state.list.length;
+  const count = visibleResults(true).length;
+  menu.hidden = !count;
   if (menu.hidden) menu.open = false;
-  $('#btnExport').textContent = '导出本轮 ' + NUMBER.format(state.list.length) + ' 家';
+  $('#btnExport').textContent = '导出本轮 ' + NUMBER.format(count) + ' 家';
   $('#btnExport2').hidden = !state.selected.size;
   $('#btnExport2').textContent = '导出已选 ' + NUMBER.format(state.selected.size) + ' 家';
 }
@@ -3416,14 +3462,16 @@ function renderResultsTable(pageRows) {
     const name = escapeHtml(row.name);
     const match = Number.isFinite(row.match) ? row.match + '%' : '-';
     const subtitle = [row.city, industryLabel(row.industryCode) || row.subName].filter(Boolean).join(' · ');
+    const contact = textOrDash(row.contact || row.sampleContact);
+    const mobile = textOrDash(maskMobile(row.tel) || row.sampleMobile);
     return '<tr data-id="' + id + '" data-industry-code="' + escapeHtml(row.industryCode) + '">'
       + '<td><input class="row-check" type="checkbox" aria-label="选择 ' + name + '" data-id="' + id + '"></td>'
       + '<td><button class="row-title ellipsis" type="button" data-detail="' + id + '" title="' + name + '">' + name + '</button>'
       + '<div class="cell-sub ellipsis" title="' + escapeHtml(subtitle) + '">' + escapeHtml(subtitle) + '</div></td>'
-      + '<td class="ellipsis" title="' + textOrDash(row.contact) + '">' + textOrDash(row.contact) + '</td>'
-      + '<td class="col-tel num ellipsis" title="' + textOrDash(row.tel) + '">' + textOrDash(row.tel) + '</td>'
+      + '<td class="ellipsis" title="' + (row.sampleContact ? '示例联系人' : contact) + '">' + contact + '</td>'
+      + '<td class="col-tel num ellipsis" title="' + (row.sampleMobile ? '示例手机号' : mobile) + '">' + mobile + '</td>'
       + '<td class="col-email ellipsis" title="' + textOrDash(row.email) + '">' + textOrDash(row.email) + '</td>'
-      + '<td class="num">' + match + '</td><td class="center">' + tag(row.status, EMAIL_TAG[row.status]) + '</td></tr>';
+      + '<td class="num">' + match + '</td></tr>';
   }).join('');
 }
 
@@ -3436,20 +3484,16 @@ function searchEmpty(title, description, action, button, isError = false) {
 }
 
 function renderSearch() {
-  const rows = visibleResults();
-  const count = rows.length;
-  const pages = Math.max(1, Math.ceil(count / state.pageSize));
-  state.page = Math.min(state.page, pages);
-  const offset = (state.page - 1) * state.pageSize;
-  const pageRows = rows.slice(offset, offset + state.pageSize);
+  const { count, page, pages, pageRows } = resultPagination();
+  state.page = page;
   const loading = state.view === 'loading';
 
   $('#totalCount').textContent = NUMBER.format(count);
   $('#totalCount').parentElement.hidden = loading;
-  $('#resultKeyword').disabled = state.list.length === 0;
+  $('#resultKeyword').disabled = !state.list.length && !state.simulated.length;
   $('#stateLoading').hidden = !loading;
-  $('#tableWrap').hidden = !count;
-  $('#stateEmpty').hidden = loading || count > 0;
+  $('#tableWrap').hidden = !pageRows.length;
+  $('#stateEmpty').hidden = loading || pageRows.length > 0;
   $('#pager').hidden = count === 0;
 
   if (!count && !loading) {
@@ -3480,7 +3524,7 @@ function renderSearch() {
 }
 
 function goPage(page) {
-  const pages = Math.max(1, Math.ceil(visibleResults().length / state.pageSize));
+  const { pages } = resultPagination();
   state.page = Math.max(1, Math.min(page, pages));
   renderSearch();
   $('#tableWrap').scrollTop = 0;
@@ -3634,21 +3678,26 @@ async function removeLead(id) {
 }
 
 function findLead(id) {
-  const collections = currentPage() === 'leads' ? [state.saved, state.list] : [state.list, state.saved];
+  const results = visibleResults();
+  const collections = currentPage() === 'leads' ? [state.saved, results] : [results, state.saved];
   return collections[0].find((row) => row.id === id) || collections[1].find((row) => row.id === id);
 }
 
 function companySourceUrl(row) {
-  if (!isPublicCompany(row.id) || !/^\d{6}$/.test(row.stockCode)) return '';
+  if (!isPublicCompany(row.id)) return '';
+  const current = publicCompanies.byExactKey.get(companyNameKey(row.id));
+  if (current) return current.sourceUrl;
+  if (!/^szse:\d{6}$/.test(row.id) || !/^\d{6}$/.test(row.stockCode)) return '';
   const expected = 'https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/Index?code=SZ' + row.stockCode + '&type=web';
   return row.sourceUrl === expected ? expected : '';
 }
 
 function fieldsHtml(pairs) {
-  return '<div class="kv">' + pairs.map(([key, value, href]) => {
+  return '<div class="kv">' + pairs.map(([key, value, href, hint]) => {
     const label = textOrDash(value);
     const content = href ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">' + label + '</a>' : label;
-    return '<span class="kv__k">' + escapeHtml(key) + '</span><span class="kv__v">' + content + '</span>';
+    return '<span class="kv__k">' + escapeHtml(key) + '</span><span class="kv__v"'
+      + (hint ? ' title="' + escapeHtml(hint) + '"' : '') + '>' + content + '</span>';
   }).join('') + '</div>';
 }
 
@@ -3672,18 +3721,20 @@ function openDetail(id) {
         + '</time></div>' + tag(entry.status, DELIVERY_TAG[entry.status]) + '</li>').join('') + '</ul>'
       : '<p class="muted">该企业还没有邮件触达记录。</p>';
     $('#drawerBody').innerHTML = '<section class="section"><div class="section__head"><h3 class="section__title">'
-      + escapeHtml(row.name) + '</h3>' + tag(row.status, EMAIL_TAG[row.status]) + '</div>'
+      + escapeHtml(row.name) + '</h3></div>'
       + fieldsHtml([
         ['统一社会信用代码', row.credit], ['法定代表人', row.legal],
         ['注册资本', row.capital > 0 ? NUMBER.format(row.capital) + ' 万元人民币' : ''],
         ['成立日期', row.foundedAt],
         ['国标行业', row.industryPath?.map(industryLabel).join(' › ') || [row.catName, row.subName].filter(Boolean).join(' / ')],
-        ['注册地址', row.address], ['资料来源', row.sourceName || sourceName(row.source), companySourceUrl(row)],
+        ['注册地址', row.address], ['查询系统', sourceName(row.source) || row.sourceName],
       ]) + '</section>'
       + '<section class="section"><h3 class="section__title">联系方式</h3>' + fieldsHtml([
-        ['联系人', row.contact], ['职位', row.title], ['手机号', row.tel],
-        ...(publicRecord && row.publicTel && row.publicTel !== row.tel ? [['企业电话', row.publicTel]] : []),
-        ['邮箱', row.email], ['邮箱来源', row.emailSource],
+        ['联系人', row.contact || row.sampleContact, '', row.sampleContact ? '示例联系人' : ''],
+        ['职位', row.title],
+        ['手机号', maskMobile(row.tel) || row.sampleMobile, '', row.sampleMobile ? '示例手机号' : ''],
+        ...(publicRecord && row.publicTel && row.publicTel !== row.tel ? [['企业电话', maskMobile(row.publicTel)]] : []),
+        ['邮箱', row.email],
       ]) + '</section>'
       + '<section class="section"><h3 class="section__title">' + (publicRecord ? '主营业务' : '经营范围')
       + '</h3><p class="detail-body">' + textOrDash(row.scope) + '</p></section>'
@@ -3863,6 +3914,7 @@ function initSendContentSettings() {
 }
 
 function pendingEmailReason(id, email) {
+  if (/^demo:/.test(id)) return '邮箱待验证';
   if (isPublicCompany(id)) return PUBLIC_EMAIL_PENDING;
   return DOMESTIC_MAIL_DOMAINS.has(emailDomain(email)) ? '邮箱待验证' : '';
 }
@@ -4030,7 +4082,7 @@ function exportCsv(rows, filename) {
   if (!rows.length) return;
   const columns = ['企业名称', '统一社会信用代码', '国标行业代码', '所属行业', '注册城市', '联系人', '职位', '手机号', '邮箱', '邮箱来源', '匹配度', '邮箱状态', '资料来源'];
   const values = rows.map((row) => [
-    row.name, row.credit, row.industryCode, row.industryName || row.subName || row.catName, row.city, row.contact, row.title, row.tel, row.email,
+    row.name, row.credit, row.industryCode, row.industryName || row.subName || row.catName, row.city, row.contact, row.title, maskMobile(row.tel), row.email,
     row.emailSource, Number.isFinite(row.match) ? row.match + '%' : '', row.status,
     [row.sourceName || sourceName(row.source), companySourceUrl(row)].filter(Boolean).join(' '),
   ]);
@@ -4166,7 +4218,7 @@ function renderLeadsPage() {
     const id = escapeHtml(lead.id);
     const name = escapeHtml(lead.name);
     const industry = industryLabel(lead.industryCode) || lead.subName || lead.catName;
-    const source = lead.sourceName || sourceName(lead.source);
+    const source = sourceName(lead.source) || lead.sourceName;
     return `<tr>
       <td><input class="row-check" type="checkbox" data-id="${id}" aria-label="选择 ${name}"></td>
       <td>
@@ -4174,9 +4226,8 @@ function renderLeadsPage() {
         ${workflowCell(lead.credit, 'cell-sub')}
       </td>
       <td>${workflowCell(lead.city, 'cell-main')}${workflowCell(industry, 'cell-sub')}</td>
-      <td>${workflowCell(lead.email, 'cell-main')}${workflowCell(lead.tel, 'cell-sub')}</td>
+      <td>${workflowCell(lead.email, 'cell-main')}${workflowCell(maskMobile(lead.tel) || lead.sampleMobile, 'cell-sub')}</td>
       <td>${workflowCell(source)}</td>
-      <td class="center">${workflowStatusTag(lead.status)}</td>
       <td><button class="btn btn--text btn--danger btn--sm" type="button" data-workflow-action="lead-remove" data-id="${id}" aria-label="移出线索库 ${name}">移出线索库</button></td>
     </tr>`;
   }, facet);
@@ -4468,7 +4519,7 @@ function initResultExports() {
   const menu = $('#resultExport');
   const trigger = menu.querySelector('summary');
   const options = [
-    ['#btnExport', () => state.list, '企业检索结果.csv'],
+    ['#btnExport', () => visibleResults(true), '企业检索结果.csv'],
     ['#btnExport2', selectedResults, '企业线索-选中.csv'],
   ];
   for (const [button, rows, filename] of options) {
