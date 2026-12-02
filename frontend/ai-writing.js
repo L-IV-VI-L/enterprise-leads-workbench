@@ -83,7 +83,10 @@
     $('#aiGenerate').classList.toggle('btn--primary', !hasDraft);
     $('#aiGenerate').classList.toggle('btn--default', hasDraft);
     $('#aiGenerate').textContent = busy === 'generate' ? '正在生成…' : hasDraft ? '重新生成' : '生成邮件';
-    $('#aiSaveDraft').textContent = busy === 'draft' ? '正在保存…' : '保存文稿';
+    $('#aiEditorTitle').textContent = draftId ? '编辑文稿' : '新建文稿';
+    $('#aiSaveDraft').textContent = busy === 'draft' ? '正在保存…' : draftId ? '更新文稿' : '保存新文稿';
+    $('#aiSaveDraftCopy').hidden = !draftId;
+    $('#aiSaveDraftCopy').textContent = busy === 'draft-copy' ? '正在另存…' : '另存为新文稿';
     $('#aiSaveProfile').textContent = busy === 'profile' ? '正在保存…' : '保存企业资料';
   }
 
@@ -174,7 +177,6 @@
   async function openEditor(draft = null) {
     if (busy) return;
     draftId = draft?.id || '';
-    $('#aiEditorTitle').textContent = draft ? '编辑文稿' : '新建文稿';
     setMailFields(mailFields, draft || {});
     fillControls(optionControls, draft?.options || { purpose: '介绍产品或服务', length_range: 'medium' });
     fillControls(profileControls, {});
@@ -234,7 +236,9 @@
     try {
       const draft = await request('/generate', 'POST', { profile, options: readControls(optionControls) });
       setMailFields(mailFields, draft);
-      toast('邮件已生成，可编辑后保存。');
+      draftId = '';
+      savedEditor = null;
+      toast('已生成新文稿，可编辑后保存。');
     } catch (error) {
       feedback('#aiGenerateFeedback', error.message);
     } finally {
@@ -247,16 +251,17 @@
     if (busy) return;
     const draft = editedSendContent(mailFields);
     if (!draft) return;
+    const saveCopy = event.submitter?.id === 'aiSaveDraftCopy';
+    const updateId = saveCopy ? '' : draftId;
     feedback('#aiDraftFeedback');
-    setBusy('draft');
+    setBusy(saveCopy ? 'draft-copy' : 'draft');
     try {
-      const path = draftId ? `/drafts/${encodeURIComponent(draftId)}` : '/drafts';
-      const saved = await request(path, draftId ? 'PUT' : 'POST', { ...draft, options: readControls(optionControls) });
+      const path = updateId ? `/drafts/${encodeURIComponent(updateId)}` : '/drafts';
+      const saved = await request(path, updateId ? 'PUT' : 'POST', { ...draft, options: readControls(optionControls) });
       draftId = saved.id;
       savedEditor = JSON.stringify(currentDraft());
-      $('#aiEditorTitle').textContent = '编辑文稿';
       await loadDrafts();
-      toast('已保存邮件文稿。');
+      toast(updateId ? '已更新邮件文稿。' : '已保存新文稿。');
     } catch (error) {
       feedback('#aiDraftFeedback', error.message);
     } finally {
