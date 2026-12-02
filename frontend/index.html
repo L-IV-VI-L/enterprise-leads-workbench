@@ -9,22 +9,43 @@
 </head>
 <body>
 <header class="workbench-bar" id="workbenchBar" hidden>
-  <a class="workbench-brand" id="workbenchHome" href="#search" aria-label="聚光科技，返回企业检索">
-    <img src="juguang-logo.png" width="480" height="163" alt="聚光科技 Concentrate Ai">
-  </a>
-  <nav class="workbench-nav" id="workbenchNav" aria-label="工作台导航" hidden>
-    <a class="menu__item" href="#search" data-page="search">企业检索</a>
-    <a class="menu__item" href="#leads" data-page="leads">线索库</a>
-    <a class="menu__item" href="#records" data-page="records">触达记录</a>
-    <details class="workbench-config" id="workbenchConfig">
-      <summary class="menu__item workbench-config__toggle">配置</summary>
-      <div class="workbench-config__links">
-        <a class="menu__item" href="#sources" data-page="sources">数据源管理</a>
-        <a class="menu__item" href="#ai-writing" data-page="ai-writing">AI 写作</a>
-        <a class="menu__item" href="#send-settings" data-page="send-settings">发送设置</a>
+  <aside class="workbench-sidebar" id="workbenchSidebar">
+    <a class="workbench-brand" id="workbenchHome" href="#search" aria-label="聚光科技，返回企业检索">
+      <img src="juguang-logo.png" width="480" height="163" alt="聚光科技 Concentrate Ai">
+    </a>
+    <nav class="workbench-nav" id="workbenchNav" aria-label="工作台导航" hidden>
+      <div class="menu__group" role="group" aria-label="线索业务">
+        <p class="menu__caption" aria-hidden="true">线索业务</p>
+        <a class="menu__item" href="#search" data-page="search" title="企业检索">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>企业检索</span>
+        </a>
+        <a class="menu__item" href="#leads" data-page="leads" title="线索库">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16m-11 4h6"/></svg><span>线索库</span>
+        </a>
+        <a class="menu__item" href="#records" data-page="records" title="触达记录">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 7l8 6 8-6"/></svg><span>触达记录</span>
+        </a>
       </div>
-    </details>
-  </nav>
+      <div class="menu__group" role="group" aria-label="工具与设置">
+        <p class="menu__caption" aria-hidden="true">工具与设置</p>
+        <a class="menu__item" href="#ai-writing" data-page="ai-writing" title="AI 写作">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18v2h3L20 7l-3-3L4 17zm11-12 3 3"/></svg><span>AI 写作</span>
+        </a>
+        <a class="menu__item" href="#sources" data-page="sources" title="数据源管理">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>数据源管理</span>
+        </a>
+        <a class="menu__item" href="#send-settings" data-page="send-settings" title="发送设置">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg><span>发送设置</span>
+        </a>
+      </div>
+    </nav>
+  </aside>
+  <div class="workbench-context">
+    <button class="btn btn--text workbench-toggle" id="workbenchToggle" type="button" aria-controls="workbenchSidebar" aria-expanded="true" aria-label="收起导航">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </button>
+    <div class="breadcrumb" aria-label="当前位置"><span>获客中台</span><i aria-hidden="true">/</i><span class="is-current" id="workbenchLocation">企业检索</span></div>
+  </div>
   <div class="workbench-account" id="workbenchAccount" hidden>
     <button class="btn btn--default" id="workbenchSignOut" type="button">退出登录</button>
   </div>
@@ -79,7 +100,7 @@
         <div class="filter__actions">
           <button class="btn btn--text" type="button" id="btnSearchRequest" aria-haspopup="dialog" aria-controls="searchRequestDialog" hidden>查看查询参数</button>
           <button class="btn btn--text" type="button" id="btnReset">重置</button>
-          <button class="btn btn--default" type="submit" id="btnFetch">检索企业</button>
+          <button class="btn btn--primary" type="submit" id="btnFetch">检索企业</button>
         </div>
       </div>
     </form>

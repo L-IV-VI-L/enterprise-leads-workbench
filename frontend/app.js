@@ -3560,17 +3560,29 @@ async function checkWorkbenchSession() {
 }
 
 function initWorkbenchNavigation() {
-  const menu = $('#workbenchConfig');
-  menu.addEventListener('click', ({ target }) => {
-    if (target.closest('[data-page]')) menu.open = false;
+  const sidebar = $('#workbenchSidebar');
+  const toggle = $('#workbenchToggle');
+  const narrow = matchMedia('(max-width: 760px)');
+  const setExpanded = (expanded) => {
+    document.body.classList.toggle('workbench-sidebar-collapsed', !expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', expanded ? '收起导航' : '展开导航');
+  };
+  setExpanded(!narrow.matches);
+  narrow.addEventListener('change', ({ matches }) => setExpanded(!matches));
+  toggle.addEventListener('click', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
+  sidebar.addEventListener('click', ({ target }) => {
+    if (!narrow.matches || !target.closest('a')) return;
+    setExpanded(false);
+    toggle.focus();
   });
   document.addEventListener('click', ({ target }) => {
-    if (menu.open && !menu.contains(target)) menu.open = false;
+    if (narrow.matches && !sidebar.contains(target) && !toggle.contains(target)) setExpanded(false);
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !menu.open) return;
-    menu.open = false;
-    menu.querySelector('summary').focus();
+    if (event.key !== 'Escape' || !narrow.matches || toggle.getAttribute('aria-expanded') !== 'true') return;
+    setExpanded(false);
+    toggle.focus();
   });
   $('#workbenchSignOut').addEventListener('click', async ({ currentTarget: button }) => {
     button.disabled = true;
@@ -3589,9 +3601,7 @@ function initWorkbenchNavigation() {
 function renderRoute() {
   const page = currentPage();
   const pageChanged = $('#page-' + page).hidden;
-  const menu = $('#workbenchConfig');
-  menu.classList.toggle('is-active', Boolean(menu.querySelector(`[data-page="${page}"]`)));
-  if (pageChanged) menu.open = false;
+  $('#workbenchLocation').textContent = PAGE_TITLES[page];
   for (const name of Object.keys(PAGE_TITLES)) $('#page-' + name).hidden = name !== page;
   for (const entry of document.querySelectorAll('.menu__item[data-page]')) {
     const active = entry.dataset.page === page;
